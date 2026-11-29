@@ -1,37 +1,40 @@
 #!/bin/bash
 # =====================================================================
 # Script  : nanito_qhawa.sh
-# Objetivo: evaluar un FASTQ de Nanopore antes de limpiarlo:
+# Objetivo: Evaluar un FASTQ de Nanopore antes de limpiarlo:
 #           validez, calidad y largo, homopolimeros y filtros simulados
 # Uso     : ./nanito_qhawa.sh archivo.fastq [carpeta_salida] [N]
 # Entrada : $1 archivo .fastq o .fastq.gz (obligatorio)
 #           $2 carpeta de salida (opcional)
 #           $3 numero de lecturas a analizar (opcional, 0 = todas)
-# Salida  : informe en pantalla, informe_qhawa.txt y log.txt
+# Salida  : Informe en pantalla, informe_qhawa.txt y log.txt
 # Requisitos: solo comandos que ya vienen con Bash / Cloud Shell
 #           (awk, grep, sort, uniq, wc, head, tail, cut, zcat, tee, date, which)
+# Autores : Alache Chuquillanqui Diego André
+#           Bonifacio Cabrera Mireya Isabel
 # =====================================================================
 
 #======================================================================
 #   BLOQUE 0. Datos que recibe el usuario
 #======================================================================
 
-# - - - - - 0.1 Guardar $1, $2 y $3 en variables - - - - - - - - - - -
+# - - - - 0.1 Guardar $1, $2 y $3 en variables - - - - - - - - - - - -
+# Se guardan $1 = archivo FASTQ, $2 = carpeta de salida, $3 = N lecturas
 archivo="$1"
 salida="$2"
 numero_lecturas="$3"
 
-# - - - - - 0.2 Ayuda - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - 0.2 Ayuda - - - - - - - - - - - - - - - - - - - - - - - - - -
+# Sin argumentos, o con help/-h, muestra el uso y termina (exit 0 = sin error)
 mostrar_ayuda() {
     echo "NanitoQhawa: Evalua un FASTQ de Nanopore antes de limpiarlo"
     echo ""
     echo "Uso: ./nanito_qhawa.sh archivo.fastq [carpeta_salida] [N]"
-    echo "  archivo.fastq   archivo FASTQ (o .fastq.gz) a analizar (obligatorio)"
-    echo "  carpeta_salida  carpeta para los resultados (opcional)"
-    echo "  N               analizar solo las primeras N lecturas (opcional, 0 = todas)"
+    echo "  archivo.fastq   archivo FASTQ (o .fastq.gz) a analizar => obligatorio"
+    echo "  carpeta_salida  carpeta para los resultados            => opcional"
+    echo "  N               analizar solo las primeras N lecturas  => opcional, 0 = todas"
     echo ""
     echo "Ejemplo: ./nanito_qhawa.sh muestra.fastq resultados 500"
-    echo "Para ver esta ayuda: ./nanito_qhawa.sh help"
 }
 
 if [ "$archivo" = "" ] || [ "$archivo" = "help" ]; then
@@ -39,7 +42,7 @@ if [ "$archivo" = "" ] || [ "$archivo" = "help" ]; then
     exit 0
 fi
 
-# - - - - - 0.3 Valores por defecto - - - - - - - - - - - - - - - - - -
+# - - - - 0.3 Valores por defecto - - - - - - - - - - - - - - - - - - -
 # Si no dieron carpeta, se crea un nombre con la fecha y la hora
 if [ "$salida" = "" ]; then
     salida="resultados_$(date +"%Y%m%d_%H%M")"
@@ -50,7 +53,7 @@ if [ "$numero_lecturas" = "" ]; then
     numero_lecturas=0
 fi
 
-# - - - - - 0.4 Comprobar que N sea un numero entero - - - - - - - - -
+# - - - - 0.4 Comprobar que N sea un numero entero - - - - - - - - - -
 if ! echo "$numero_lecturas" | grep -Eq '^[0-9]+$'; then
     echo "ERROR: N debe ser un numero entero (0 = todas). Recibido: $numero_lecturas"
     exit 1
@@ -79,16 +82,16 @@ if [ ! -f "$archivo" ] || [ ! -r "$archivo" ]; then
 fi
 
 # - - - - - - - - 1.2 Reglas de formato FASTQ - - - - - - - - - - - - -
-# Regla 1: el numero de lineas es multiplo de 4 (se revisa en END)
-# Regla 2: la linea 1 de cada lectura empieza con @
-# Regla 3: la linea 3 de cada lectura empieza con +
-# Regla 4: secuencia (linea 2) y calidad (linea 4) tienen el mismo largo
+# Regla 1: El numero de lineas es multiplo de 4 (se revisa en END)
+# Regla 2: La linea 1 de cada lectura empieza con @
+# Regla 3: La linea 3 de cada lectura empieza con +
+# Regla 4: Secuencia (linea 2) y calidad (linea 4) tienen el mismo largo
 validar_fastq() {
     zcat -f "$1" | awk '
-    NR%4==1 && substr($0,1,1)!="@" {print "ERROR en linea " NR ": el nombre no empieza con @"; fallo=1; exit 1}
+    NR%4==1 && substr($0,1,1)!="@" {print "ERROR en linea " NR ": El nombre no empieza con @"; fallo=1; exit 1}
     NR%4==2 {largo=length($0)}
-    NR%4==3 && substr($0,1,1)!="+" {print "ERROR en linea " NR ": el separador no empieza con +"; fallo=1; exit 1}
-    NR%4==0 && length($0)!=largo {print "ERROR en linea " NR ": secuencia y calidad de distinto largo"; fallo=1; exit 1}
+    NR%4==3 && substr($0,1,1)!="+" {print "ERROR en linea " NR ": El separador no empieza con +"; fallo=1; exit 1}
+    NR%4==0 && length($0)!=largo {print "ERROR en linea " NR ": Secuencia y calidad de distinto largo"; fallo=1; exit 1}
     END {
         if (fallo) exit 1
         if (NR==0 || NR%4!=0) {print "ERROR: el archivo esta vacio o sus lineas no son multiplo de 4"; exit 1}
@@ -96,14 +99,16 @@ validar_fastq() {
 }
 
 # - - - - - 1.3 Decision: si falla, avisar y salir - - - - - - - - - -
+echo ""
 echo "Validando el formato FASTQ de: $archivo"
+echo ""
 if ! validar_fastq "$archivo"; then
     echo "El archivo NO es un FASTQ valido. Se detiene el analisis."
     exit 1
 fi
 echo "Formato FASTQ valido."
 
-# - - - - 1.5 Preparar la muestra de trabajo (primeras N lecturas) - - -
+# - - - - 1.4 Preparar la muestra de trabajo (primeras N lecturas) - - -
 # Los archivos temporales llevan el numero del proceso ($$) para no chocar
 tmp="/tmp/nanito_qhawa_$$"
 trabajo="$tmp.fastq"     # lecturas que se van a analizar
@@ -112,7 +117,9 @@ tabla="$tmp.tsv"         # tabla con una fila por lectura (largo y calidad)
 if [ "$numero_lecturas" -eq 0 ]; then
     zcat -f "$archivo" > "$trabajo"
 else
-    # 10# obliga a leer N en base 10 (por si escriben 008); cada lectura = 4 lineas
+
+# 10# obliga a leer N en base 10 (por si escriben 008); cada lectura = 4 lineas
+
     zcat -f "$archivo" | head -n $(( 10#$numero_lecturas * 4 )) > "$trabajo"
 fi
 lecturas_analizadas=$(( $(wc -l < "$trabajo") / 4 ))
@@ -151,8 +158,9 @@ analisis_1() {
     largo_max=$(cut -f1 "$tabla" | sort -n | tail -n 1)
     largo_medio=$(awk '{s += $1} END {printf "%.1f", s / NR}' "$tabla")
 
-    # - - - - 2.3 N50: el largo desde el cual, sumando de mayor a menor,
-    #              se alcanza la mitad de las bases totales - - - - - -
+    # - - - - 2.3 N50 - - - - - - - - - - - - - - - - - - - - - - - - - 
+    # El largo desde el cual, sumando de mayor a menor, se alcanza la mitad 
+    # de las bases totales 
     n50=$(cut -f1 "$tabla" | sort -rn | awk -v total="$bases_totales" '
         { acum += $1; if (acum >= total / 2) { print $1; exit } }')
 
