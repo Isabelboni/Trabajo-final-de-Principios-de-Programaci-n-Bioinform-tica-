@@ -152,12 +152,15 @@ Las secuencias obtenidas se almacenan temporalmente para realizar los análisis 
 
 Se contabilizan las bases G y C de cada librería y se calcula su porcentaje GC:
 
-\[GC(\%)=\frac{G+C}{\text{Bases totales}}\times100\]
+$$
+GC(%) = \frac{G+C}{\text{Bases totales}}\times 100
+$$
 
 El porcentaje GC de cada librería se compara con el de la referencia mediante la diferencia absoluta:
 
-\[\Delta GC=|GC_{\text{librería}}-GC_{\text{referencia}}|\]
-
+$$
+\Delta GC = \left|GC_{\text{librería}}-GC_{\text{referencia}}\right|
+$$
 La desviación se clasifica mediante tres estados:
 
 | Diferencia absoluta | Estado | Interpretación |
@@ -176,7 +179,9 @@ El programa analiza los tetrámeros presentes en las secuencias mediante ventana
 
 Para una secuencia de ADN formada por las bases A, C, G y T existen:
 
-\[4^4=256\]
+$$
+4^4=256
+$$
 
 combinaciones posibles de tetrámeros.
 
@@ -193,8 +198,11 @@ Posteriormente, se contabilizan los tetrámeros presentes y ausentes, y se regis
 
 La cobertura se estima mediante la relación entre el total de bases procesadas y la longitud de la referencia:
 
-\[C_{\text{teórica}}=\frac{\text{Bases totales de R1 y R2}}{\text{Longitud de referencia}}\]
-
+$$
+C_{\text{teórica}} =
+\frac{\text{Bases totales de R1 y R2}}
+{\text{Longitud de referencia}}
+$$
 El resultado se expresa como un múltiplo de cobertura (X).
 
 Esta estimación considera todas las bases de las lecturas y no verifica si realmente se alinean con la referencia.
