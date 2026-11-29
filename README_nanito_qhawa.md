@@ -1,5 +1,5 @@
 # NANITOQHAWA
-### Evaluación previa de lecturas FASTQ de Nanopore: calidad, largo, homopolímeros y filtros simulados
+### Evaluación previa de lecturas FASTQ de Nanopore: Calidad, largo, homopolímeros y filtros simulados
 
 ## 1. Descripción general
 
