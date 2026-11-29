@@ -153,7 +153,7 @@ Las secuencias obtenidas se almacenan temporalmente para realizar los análisis 
 Se contabilizan las bases G y C de cada librería y se calcula su porcentaje GC:
 
 $$
-GC(%) = \frac{G+C}{\text{Bases totales}}\times 100
+GC (%) = [(Número de G + Número de C) / Total de bases] × 100
 $$
 
 
