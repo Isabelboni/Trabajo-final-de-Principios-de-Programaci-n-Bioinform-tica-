@@ -1,0 +1,61 @@
+ #!/bin/bash 
+# Dies irae: GC, semaforo, tetrameros y cobertura 
+
+REF="chrM.fa"; OUT="resultados_dies_irae"; UMBRAL_VERDE=2; UMBRAL_AMARILLO=5 
+if [ ! -s "$REF" ]; then echo "Falta $REF"; exit 1; fi 
+REFLEN=$(grep -v "^>" "$REF" | tr -d '\n' | wc -c) 
+if [ "$REFLEN" -eq 0 ]; then echo "La referencia no contiene secuencia"; exit 1; fi 
+REFGC=$(grep -v "^>" "$REF" | grep -o "[GCgc]" | wc -l); REFPCT=$((REFGC*100/REFLEN)); mkdir -p "$OUT" 
+MUESTRAS=() 
+for R1 in *_1.fq; do if [ -s "$R1" ]; then S=$(echo "$R1" | awk -F '_1[.]fq' '{print $1}'); MUESTRAS+=("$S"); fi; done 
+if [ ${#MUESTRAS[@]} -eq 0 ]; then echo "No se encontraron archivos *_1.fq"; exit 1; fi 
+printf 'Muestra\tGC_muestra_pct\tGC_referencia_pct\tDiferencia_pp\n' > "$OUT/gc_muestras.tsv" 
+printf 'Muestra\tDiferencia_pp\tSemaforo\tInterpretacion\n' > "$OUT/semaforo_gc.tsv" 
+printf 'Muestra\tKmers_presentes\tKmers_ausentes\n' > "$OUT/perfil_kmers.tsv" 
+printf 'Muestra\tKmer_ausente\n' > "$OUT/kmers_ausentes.tsv" 
+printf 'Muestra\tBases\tLongitud_referencia\tCobertura_X\n' > "$OUT/cobertura.tsv" 
+printf 'Muestra' > "$OUT/matriz_jaccard.tsv" 
+for S in "${MUESTRAS[@]}"; do printf '\t%s' "$S" >> "$OUT/matriz_jaccard.tsv"; done; printf '\n' >> "$OUT/matriz_jaccard.tsv" 
+PROFILES="$OUT/perfiles.tmp"; > "$PROFILES" 
+ 
+ 
+ 
+ 
+# Procesar cada par R1/R2 
+for S in "${MUESTRAS[@]}"; do 
+R1="${S}_1.fq"; R2="${S}_2.fq"; SEQ="$OUT/secuencias.tmp"; ROW="$OUT/fila.tmp" 
+if [ ! -s "$R1" ] || [ ! -s "$R2" ]; then echo "Falta el par FASTQ de $S"; exit 1; fi 
+cat "$R1" "$R2" | sed -n '2~4p' | tr 'acgt' 'ACGT' > "$SEQ" 
+awk -v ID="$S" -v ABS="$OUT/kmers_ausentes.tsv" ' 
+BEGIN{OFS="\t"} 
+{reads++; for(i=1;substr($0,i,1)!="";i++){x=substr($0,i,1); bases++; if(x=="G"||x=="C")gc++; if(substr(
+0,i+3,1)!="")seen[substr(0,i,4)]=1}} 
+END{a="ACGT"; bits=""; for(i=1;i<=4;i++)for(j=1;j<=4;j++)for(k=1;k<=4;k++)for(m=1;m<=4;m++){q=substr(a,i,1) substr(a,j,1) substr(a,k,1) substr(a,m,1); if(seen[q])bits=bits "1"; else{bits=bits "0"; print ID,q >> ABS}}; print reads,bases,gc,bits} 
+' "$SEQ" > "$ROW" 
+READS=$(cut -f1 "$ROW"); BASES=$(cut -f2 "$ROW"); GC=$(cut -f3 "$ROW"); BITS=$(cut -f4 "$ROW") 
+if [ "$BASES" -eq 0 ]; then echo "No se extrajeron lecturas de $S"; exit 1; fi 
+GC_PCT=$((GC*100/BASES)); DIF=$((GC_PCT-REFPCT)); if [ "$DIF" -lt 0 ]; then DIF=$((-DIF)); fi 
+if [ "$DIF" -le "$UMBRAL_VERDE" ]; then ESTADO="VERDE"; COLOR=32; INTERP="GC cercano a referencia"; elif [ "$DIF" -le "$UMBRAL_AMARILLO" ]; then ESTADO="AMARILLO"; COLOR=33; INTERP="Revisar sesgo o posible mezcla"; else ESTADO="ROJO"; COLOR=31; INTERP="Desviacion alta; investigar posible contaminacion"; fi 
+PRESENTES=$(echo "$BITS" | grep -o "1" | wc -l); AUSENTES=$((256-PRESENTES)); COV=$(awk -v B="$BASES" -v R="$REFLEN" 'BEGIN{print B/R}') 
+printf '%s\t%s\t%s\t%s\n' "$S" "$GC_PCT" "$REFPCT" "$DIF" >> "$OUT/gc_muestras.tsv" 
+printf '%s\t%s\t%s\t%s\n' "$S" "$DIF" "$ESTADO" "$INTERP" >> "$OUT/semaforo_gc.tsv" 
+printf '%s: \033[%sm%s\033[0m\n' "$S" "$COLOR" "$ESTADO" 
+printf '%s\t%s\t%s\n' "$S" "$PRESENTES" "$AUSENTES" >> "$OUT/perfil_kmers.tsv" 
+printf '%s\t%s\t%s\t%s\n' "$S" "$BASES" "$REFLEN" "$COV" >> "$OUT/cobertura.tsv" 
+printf '%s\t%s\n' "$S" "$BITS" >> "$PROFILES" 
+done 
+ 
+ 
+ 
+ 
+ 
+# Matriz de similitud de Jaccard entre perfiles de presencia/ausencia 
+awk 'BEGIN{FS=OFS="\t"} {n++; name[n]=1;bits[n]=2} END{ 
+for(i=1;i<=n;i++){row=name[i]; for(j=1;j<=n;j++){inter=uni=0 
+for(k=1;k<=256;k++){x=substr(bits[i],k,1); y=substr(bits[j],k,1); if(x=="1"&&y=="1")inter++; if(x=="1"||y=="1")uni++} 
+if(uni==0)sim=0; else sim=inter*100/uni; row=row OFS sim 
+} print row} 
+}' "$PROFILES" >> "$OUT/matriz_jaccard.tsv" 
+rm "$OUT/secuencias.tmp" "$OUT/fila.tmp" "$PROFILES" 
+echo "Analisis terminado. Librerias procesadas: ${#MUESTRAS[@]}. Resultados en $OUT/" 
+
