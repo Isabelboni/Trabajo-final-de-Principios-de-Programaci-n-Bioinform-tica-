@@ -156,6 +156,7 @@ $$
 GC(%) = \frac{G+C}{\text{Bases totales}}\times 100
 $$
 
+
 El porcentaje GC de cada librería se compara con el de la referencia mediante la diferencia absoluta:
 
 $$
