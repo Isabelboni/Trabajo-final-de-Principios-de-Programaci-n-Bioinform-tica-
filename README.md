@@ -152,15 +152,11 @@ Las secuencias obtenidas se almacenan temporalmente para realizar los análisis 
 
 Se contabilizan las bases G y C de cada librería y se calcula su porcentaje GC:
 
-\[
-GC(\%)=\frac{G+C}{\text{Bases totales}}\times100
-\]
+\[GC(\%)=\frac{G+C}{\text{Bases totales}}\times100\]
 
 El porcentaje GC de cada librería se compara con el de la referencia mediante la diferencia absoluta:
 
-\[
-\Delta GC=|GC_{\text{librería}}-GC_{\text{referencia}}|
-\]
+\[\Delta GC=|GC_{\text{librería}}-GC_{\text{referencia}}|\]
 
 La desviación se clasifica mediante tres estados:
 
@@ -180,9 +176,7 @@ El programa analiza los tetrámeros presentes en las secuencias mediante ventana
 
 Para una secuencia de ADN formada por las bases A, C, G y T existen:
 
-\[
-4^4=256
-\]
+\[4^4=256\]
 
 combinaciones posibles de tetrámeros.
 
@@ -195,32 +189,11 @@ De esta manera, cada librería obtiene un perfil binario de 256 posiciones.
 
 Posteriormente, se contabilizan los tetrámeros presentes y ausentes, y se registra individualmente cada tetrámero ausente.
 
-### 7.5. Comparación de perfiles mediante Jaccard
-
-Los perfiles binarios obtenidos se utilizan para comparar las librerías entre sí.
-
-Para cada pareja se identifican:
-
-- **Intersección:** tetrámeros presentes en ambas librerías.
-- **Unión:** tetrámeros presentes en al menos una de las dos librerías.
-
-La similitud se calcula mediante el índice de Jaccard:
-
-[
-J(A,B)=\frac{|A\cap B|}{|A\cup B|}\times100
-]
-
-El resultado se expresa como porcentaje y permite construir una matriz de similitud entre todas las librerías procesadas.
-
-Un valor elevado representa una mayor coincidencia en los tetrámeros detectados, aunque no demuestra que las muestras pertenezcan al mismo organismo.
-
-7.6. Coverage Estimation: cobertura teórica
+### 7.5. Coverage Estimation: cobertura teórica
 
 La cobertura se estima mediante la relación entre el total de bases procesadas y la longitud de la referencia:
 
-[
-C_{\text{teórica}}=\frac{\text{Bases totales de R1 y R2}}{\text{Longitud de referencia}}
-]
+\[C_{\text{teórica}}=\frac{\text{Bases totales de R1 y R2}}{\text{Longitud de referencia}}\]
 
 El resultado se expresa como un múltiplo de cobertura (X).
 
@@ -228,80 +201,49 @@ Esta estimación considera todas las bases de las lecturas y no verifica si real
 
 Por tanto, representa una cobertura teórica y no sustituye la cobertura efectiva obtenida mediante alineamiento.
 
-8. Archivos de salida
+## 8. Archivos de salida
 
-El programa genera seis archivos TSV dentro del directorio resultados_jurado.
+El programa genera seis archivos TSV dentro del directorio `resultados_dies_irae`.
 
-Archivo
-
-Descripción
-
-gc_muestras.tsv
-
-Registra el porcentaje GC de cada librería, el GC de la referencia y su diferencia absoluta.
-
-semaforo_gc.tsv
-
-Presenta la diferencia GC, la clasificación mediante semáforo y su interpretación.
-
-perfil_kmers.tsv
-
-Resume la cantidad de tetrámeros presentes y ausentes por librería.
-
-kmers_ausentes.tsv
-
-Registra individualmente los tetrámeros que no fueron detectados.
-
-matriz_jaccard.tsv
-
-Contiene los porcentajes de similitud entre las librerías comparadas.
-
-cobertura.tsv
-
-Presenta las bases procesadas, la longitud de referencia y la cobertura teórica estimada.
+| Archivo | Descripción |
+|---|---|
+| `gc_muestras.tsv` | Registra el porcentaje GC de cada librería, el GC de la referencia y su diferencia absoluta. |
+| `semaforo_gc.tsv` | Presenta la diferencia GC, la clasificación mediante semáforo y su interpretación. |
+| `perfil_kmers.tsv` | Resume la cantidad de tetrámeros presentes y ausentes por librería. |
+| `kmers_ausentes.tsv` | Registra individualmente los tetrámeros que no fueron detectados. |
+| `matriz_jaccard.tsv` | Contiene los porcentajes de similitud entre las librerías comparadas. |
+| `cobertura.tsv` | Presenta las bases procesadas, la longitud de referencia y la cobertura teórica estimada. |
 
 Los archivos TSV utilizan tabuladores como separadores, por lo que pueden visualizarse mediante herramientas de hojas de cálculo o procesarse desde la terminal.
 
-9. Interpretación de resultados
+## 9. Interpretación de resultados
 
 Los resultados deben interpretarse de manera conjunta y considerando las características de las librerías analizadas.
 
-Una diferencia pequeña de GC indica que la composición global de la librería es cercana a la referencia.
+- Una diferencia pequeña de GC indica que la composición global de la librería es cercana a la referencia.
+- Una diferencia elevada de GC representa una desviación que requiere investigación, pero no confirma contaminación.
+- Un número elevado de tetrámeros presentes indica que se detectaron más combinaciones de cuatro bases.
+- Una similitud de Jaccard elevada indica que dos librerías comparten una proporción considerable de sus tetrámeros detectados.
+- Una cobertura teórica elevada representa una mayor cantidad de bases secuenciadas respecto a la longitud de referencia, pero no garantiza que todas correspondan al genoma esperado.
 
-Una diferencia elevada de GC representa una desviación que requiere investigación, pero no confirma contaminación.
+## 10. Limitaciones del programa
 
-Un número elevado de tetrámeros presentes indica que se detectaron más combinaciones de cuatro bases.
+- Los archivos FASTQ deben estar previamente descomprimidos y utilizar la extensión `.fq`.
+- La nomenclatura de las librerías debe seguir el patrón `_1.fq` para R1 y `_2.fq` para R2.
+- Se utiliza una única referencia por ejecución, por lo que no deben mezclarse librerías incompatibles con ella.
+- El programa no comprueba que el número de líneas de los FASTQ sea múltiplo de cuatro ni que R1 y R2 contengan exactamente el mismo número de lecturas.
+- El porcentaje GC se calcula mediante división entera, por lo que los resultados no conservan decimales.
+- Los umbrales del semáforo son criterios exploratorios y no estándares universales para detectar contaminación.
+- La identificación de tetrámeros utiliza exclusivamente presencia o ausencia, sin considerar su frecuencia de aparición.
+- La saturación de los 256 tetrámeros puede reducir la capacidad de diferenciación entre librerías, especialmente cuando se procesan grandes cantidades de lecturas.
+- El índice de Jaccard no permite identificar por sí solo el organismo de origen.
+- La cobertura calculada es teórica y no considera alineamiento, lecturas no mapeadas ni posibles duplicados.
 
-Una similitud de Jaccard elevada indica que dos librerías comparten una proporción considerable de sus tetrámeros detectados.
-
-Una cobertura teórica elevada representa una mayor cantidad de bases secuenciadas respecto a la longitud de referencia, pero no garantiza que todas correspondan al genoma esperado.
-
-10. Limitaciones del programa
-
-Los archivos FASTQ deben estar previamente descomprimidos y utilizar la extensión .fq.
-
-La nomenclatura de las librerías debe seguir el patrón _1.fq para R1 y _2.fq para R2.
-
-Se utiliza una única referencia por ejecución, por lo que no deben mezclarse librerías incompatibles con ella.
-
-El programa no comprueba que el número de líneas de los FASTQ sea múltiplo de cuatro ni que R1 y R2 contengan exactamente el mismo número de lecturas.
-
-El porcentaje GC se calcula mediante división entera, por lo que los resultados no conservan decimales.
-
-Los umbrales del semáforo son criterios exploratorios y no estándares universales para detectar contaminación.
-
-La identificación de tetrámeros utiliza exclusivamente presencia o ausencia, sin considerar su frecuencia de aparición.
-
-La saturación de los 256 tetrámeros puede reducir la capacidad de diferenciación entre librerías, especialmente cuando se procesan grandes cantidades de lecturas.
-
-El índice de Jaccard no permite identificar por sí solo el organismo de origen.
-
-La cobertura calculada es teórica y no considera alineamiento, lecturas no mapeadas ni posibles duplicados.
-
-11. Consulta de resultados
+## 11. Consulta de resultados
 
 Después de ejecutar el programa, se pueden visualizar los resultados mediante los siguientes comandos:
 
+```bash
 ls resultados_dies_irae
 
 cat resultados_dies_irae/gc_muestras.tsv
@@ -310,45 +252,20 @@ cat resultados_dies_irae/perfil_kmers.tsv
 cat resultados_dies_irae/kmers_ausentes.tsv
 cat resultados_dies_irae/matriz_jaccard.tsv
 cat resultados_dies_irae/cobertura.tsv
+```
 
-12. Información del proyecto
+## 12. Información del proyecto
 
-Característica
+| Característica | Descripción |
+|---|---|
+| Nombre | DIES IRAE |
+| Lenguaje | Bash |
+| Entorno | GNU/Linux |
+| Formato de entrada | FASTQ paired-end (`.fq`) |
+| Referencia | FASTA (`.fa`) |
+| Procesamiento | Automatizado y multi-librería |
+| Análisis principales | GC, tetrámeros y cobertura teórica |
+| Método de comparación | Índice de Jaccard |
+| Formato de salida | TSV |
 
-Descripción
-
-Nombre
-
-DIES IRAE
-
-Lenguaje
-
-Bash
-
-Entorno
-
-GNU/Linux
-
-Formato de entrada
-
-FASTQ paired-end (.fq)
-
-Referencia
-
-FASTA (.fa)
-
-Procesamiento
-
-Automatizado y multi-librería
-
-Análisis principales
-
-GC, tetrámeros y cobertura teórica
-
-Método de comparación
-
-Índice de Jaccard
-
-Formato de salida
-
-TSV
+---
