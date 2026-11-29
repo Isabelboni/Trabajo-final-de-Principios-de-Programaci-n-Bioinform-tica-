@@ -152,9 +152,7 @@ Las secuencias obtenidas se almacenan temporalmente para realizar los análisis 
 
 Se contabilizan las bases G y C de cada librería y se calcula su porcentaje GC:
 
-$$
 GC(%) = [(Número de G + Número de C) / Total de bases] × 100
-$$
 
 
 El porcentaje GC de cada librería se compara con el de la referencia mediante la diferencia absoluta:
