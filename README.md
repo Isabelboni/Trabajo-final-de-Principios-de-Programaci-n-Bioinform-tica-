@@ -161,6 +161,7 @@ El porcentaje GC de cada librería se compara con el de la referencia mediante l
 $$
 \Delta GC = \left|GC_{\text{librería}}-GC_{\text{referencia}}\right|
 $$
+
 La desviación se clasifica mediante tres estados:
 
 | Diferencia absoluta | Estado | Interpretación |
@@ -203,6 +204,7 @@ C_{\text{teórica}} =
 \frac{\text{Bases totales de R1 y R2}}
 {\text{Longitud de referencia}}
 $$
+
 El resultado se expresa como un múltiplo de cobertura (X).
 
 Esta estimación considera todas las bases de las lecturas y no verifica si realmente se alinean con la referencia.
