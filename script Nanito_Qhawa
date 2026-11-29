@@ -23,7 +23,7 @@ numero_lecturas="$3"
 
 # - - - - - 0.2 Ayuda - - - - - - - - - - - - - - - - - - - - - - - - -
 mostrar_ayuda() {
-    echo "NanitoQhawa: evalua un FASTQ de Nanopore antes de limpiarlo"
+    echo "NanitoQhawa: Evalua un FASTQ de Nanopore antes de limpiarlo"
     echo ""
     echo "Uso: ./nanito_qhawa.sh archivo.fastq [carpeta_salida] [N]"
     echo "  archivo.fastq   archivo FASTQ (o .fastq.gz) a analizar (obligatorio)"
@@ -74,15 +74,11 @@ fi
 
 # - - - - - 1.1 El archivo existe y se puede leer - - - - - - - - - - -
 if [ ! -f "$archivo" ] || [ ! -r "$archivo" ]; then
-    echo "ERROR: no se encuentra o no se puede leer el archivo: $archivo"
+    echo "ERROR: No se encuentra o no se puede leer el archivo: $archivo"
     exit 1
 fi
 
-# - - - - - 1.2 Como leerlo (con o sin .gz) - - - - - - - - - - - - - -
-# 'zcat -f' lee igual un .fastq normal que un .fastq.gz, asi que en todo
-# el script se usa: zcat -f "$archivo"
-
-# - - - - - 1.3 Reglas de formato FASTQ - - - - - - - - - - - - - - - -
+# - - - - - - - - 1.2 Reglas de formato FASTQ - - - - - - - - - - - - -
 # Regla 1: el numero de lineas es multiplo de 4 (se revisa en END)
 # Regla 2: la linea 1 de cada lectura empieza con @
 # Regla 3: la linea 3 de cada lectura empieza con +
@@ -99,7 +95,7 @@ validar_fastq() {
     }'
 }
 
-# - - - - - 1.4 Decision: si falla, avisar y salir - - - - - - - - - -
+# - - - - - 1.3 Decision: si falla, avisar y salir - - - - - - - - - -
 echo "Validando el formato FASTQ de: $archivo"
 if ! validar_fastq "$archivo"; then
     echo "El archivo NO es un FASTQ valido. Se detiene el analisis."
@@ -107,7 +103,7 @@ if ! validar_fastq "$archivo"; then
 fi
 echo "Formato FASTQ valido."
 
-# - - - - - 1.5 Preparar la muestra de trabajo (primeras N lecturas) - -
+# - - - - 1.5 Preparar la muestra de trabajo (primeras N lecturas) - - -
 # Los archivos temporales llevan el numero del proceso ($$) para no chocar
 tmp="/tmp/nanito_qhawa_$$"
 trabajo="$tmp.fastq"     # lecturas que se van a analizar
@@ -200,7 +196,7 @@ analisis_2() {
     printf "  %-28s %s\n" "Homopolimeros encontrados" "$total_homo"
     printf "  %-28s %s\n" "Por kilobase secuenciada"  "$homo_por_kb"
 
-    # - - - - 3.5 Tablas con barras - - - - - - - - - - - - - - - - - - -
+    # - - - - - - - - - 3.5 Tablas con barras - - - - - - - - - - - - - -
     awk -v kb="$kb" '
     function barra(v, m,   n, i, s) {
         n = (m > 0) ? int(30 * v / m) : 0
