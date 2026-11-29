@@ -1,7 +1,7 @@
  #!/bin/bash 
 # Dies irae: GC, semaforo, tetrameros y cobertura 
 
-REF="chrM.fa"; OUT="resultados_dies_irae"; UMBRAL_VERDE=2; UMBRAL_AMARILLO=5 
+REF="GENOMA_DE_REFERENCIA.fa"; OUT="resultados_dies_irae"; UMBRAL_VERDE=2; UMBRAL_AMARILLO=5 
 if [ ! -s "$REF" ]; then echo "Falta $REF"; exit 1; fi 
 REFLEN=$(grep -v "^>" "$REF" | tr -d '\n' | wc -c) 
 if [ "$REFLEN" -eq 0 ]; then echo "La referencia no contiene secuencia"; exit 1; fi 
