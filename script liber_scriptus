@@ -1,16 +1,17 @@
 #!/bin/bash
 # =====================================================================
-# Script  : nanito_qhawa.sh
+# Script  : liber_scriptus.sh
 # Objetivo: Evaluar un FASTQ de Nanopore antes de limpiarlo:
 #           validez, calidad y largo, homopolimeros y filtros simulados
-# Uso     : ./nanito_qhawa.sh archivo.fastq [carpeta_salida] [N]
+# Uso     : ./liber_scriptus.sh archivo.fastq [carpeta_salida] [N]
 # Entrada : $1 archivo .fastq o .fastq.gz (obligatorio)
 #           $2 carpeta de salida (opcional)
 #           $3 numero de lecturas a analizar (opcional, 0 = todas)
-# Salida  : Informe en pantalla, informe_qhawa.txt y log.txt
-# Requisitos: solo comandos que ya vienen con Bash / Cloud Shell
-#           (awk, grep, sort, uniq, wc, head, tail, cut, zcat, tee, date, which)
-# Autores : Alache Chuquillanqui Diego André
+# Salida  : Informe en pantalla, informe_liber_scriptus.txt y log.txt
+# Requisitos: Solo comandos que ya vienen con Bash / Cloud Shell
+#           (awk, grep, sort, uniq, wc, head, tail, cut, gzip, tee,
+#            date, mkdir, rm, which)
+# Autores : Alache Chuquillanqui Diego Andre
 #           Bonifacio Cabrera Mireya Isabel
 # =====================================================================
 
@@ -19,25 +20,26 @@
 #======================================================================
 
 # - - - - 0.1 Guardar $1, $2 y $3 en variables - - - - - - - - - - - -
-# Se guardan $1 = archivo FASTQ, $2 = carpeta de salida, $3 = N lecturas
+# $1 = archivo FASTQ, $2 = carpeta de salida, $3 = N lecturas
 archivo="$1"
 salida="$2"
 numero_lecturas="$3"
 
 # - - - - 0.2 Ayuda - - - - - - - - - - - - - - - - - - - - - - - - - -
-# Sin argumentos, o con help/-h, muestra el uso y termina (exit 0 = sin error)
+# Sin argumentos, o con help / -h / --help, muestra el uso y termina
+# (exit 0 = termino sin error)
 mostrar_ayuda() {
-    echo "NanitoQhawa: Evalua un FASTQ de Nanopore antes de limpiarlo"
+    echo "Liber Scriptus: Evalua un FASTQ de Nanopore antes de limpiarlo"
     echo ""
-    echo "Uso: ./nanito_qhawa.sh archivo.fastq [carpeta_salida] [N]"
+    echo "Uso: ./liber_scriptus.sh archivo.fastq [carpeta_salida] [N]"
     echo "  archivo.fastq   archivo FASTQ (o .fastq.gz) a analizar => obligatorio"
     echo "  carpeta_salida  carpeta para los resultados            => opcional"
     echo "  N               analizar solo las primeras N lecturas  => opcional, 0 = todas"
     echo ""
-    echo "Ejemplo: ./nanito_qhawa.sh muestra.fastq resultados 500"
+    echo "Ejemplo: ./liber_scriptus.sh muestra.fastq resultados 500"
 }
 
-if [ "$archivo" = "" ] || [ "$archivo" = "help" ]; then
+if [ "$archivo" = "" ] || [ "$archivo" = "--help" ]; then
     mostrar_ayuda
     exit 0
 fi
@@ -54,14 +56,15 @@ if [ "$numero_lecturas" = "" ]; then
 fi
 
 # - - - - 0.4 Comprobar que N sea un numero entero - - - - - - - - - -
-if ! echo "$numero_lecturas" | grep -Eq '^[0-9]+$'; then
-    echo "ERROR: N debe ser un numero entero (0 = todas). Recibido: $numero_lecturas"
+# Acepta 0 o un entero sin ceros a la izquierda (rechaza "-3", "abc", "008")
+if ! echo "$numero_lecturas" | grep -Eq '^(0|[1-9][0-9]*)$'; then
+    echo "ERROR: N debe ser un numero entero sin ceros a la izquierda (0 = todas). Recibido: $numero_lecturas"
     exit 1
 fi
 
 # - - - - - 0.5 Comprobar que existen los comandos que se usan - - - -
 faltan=0
-for comando in awk grep sort uniq wc head tail cut zcat tee date; do
+for comando in awk grep sort uniq wc head tail cut gzip tee date mkdir rm; do
     if ! which "$comando" > /dev/null 2>&1; then
         echo "ERROR: falta el comando '$comando'"
         faltan=1
@@ -75,9 +78,30 @@ fi
 #   BLOQUE 1. Validacion del formato FASTQ
 #======================================================================
 
+# - - - - - 1.0 Crear la carpeta de salida y definir el log - - - - - -
+# Se crea aqui para poder registrar en el log tambien los fallos
+if ! mkdir -p "$salida"; then
+    echo "ERROR: No se pudo crear la carpeta de salida: $salida"
+    exit 1
+fi
+informe="$salida/informe_liber_scriptus.txt"
+log="$salida/log.txt"
+
+# Escribe el log: $1 = resultado de la validacion, $2 = detalle
+registrar_log() {
+    {
+        echo "Fecha: $(date +"%Y-%m-%d %H:%M:%S")"
+        echo "Archivo: $archivo"
+        echo "N pedido: $numero_lecturas (0 = todas)"
+        echo "Validacion: $1"
+        echo "Detalle: $2"
+    } > "$log"
+}
+
 # - - - - - 1.1 El archivo existe y se puede leer - - - - - - - - - - -
 if [ ! -f "$archivo" ] || [ ! -r "$archivo" ]; then
     echo "ERROR: No se encuentra o no se puede leer el archivo: $archivo"
+    registrar_log "FALLO" "No se encuentra o no se puede leer el archivo"
     exit 1
 fi
 
@@ -86,8 +110,9 @@ fi
 # Regla 2: La linea 1 de cada lectura empieza con @
 # Regla 3: La linea 3 de cada lectura empieza con +
 # Regla 4: Secuencia (linea 2) y calidad (linea 4) tienen el mismo largo
+# gzip -dcf descomprime si es .gz y deja pasar igual si es texto plano
 validar_fastq() {
-    zcat -f "$1" | awk '
+    gzip -dcf "$1" | awk '
     NR%4==1 && substr($0,1,1)!="@" {print "ERROR en linea " NR ": El nombre no empieza con @"; fallo=1; exit 1}
     NR%4==2 {largo=length($0)}
     NR%4==3 && substr($0,1,1)!="+" {print "ERROR en linea " NR ": El separador no empieza con +"; fallo=1; exit 1}
@@ -98,29 +123,31 @@ validar_fastq() {
     }'
 }
 
-# - - - - - 1.3 Decision: si falla, avisar y salir - - - - - - - - - -
+# - - - - - 1.3 Decision: Si falla, avisar, registrar y salir - - - - -
 echo ""
 echo "Validando el formato FASTQ de: $archivo"
 echo ""
-if ! validar_fastq "$archivo"; then
+resultado_validacion=$(validar_fastq "$archivo")
+estado_validacion=$?
+if [ "$estado_validacion" -ne 0 ]; then
+    echo "$resultado_validacion"
     echo "El archivo NO es un FASTQ valido. Se detiene el analisis."
+    registrar_log "FALLO" "$resultado_validacion"
     exit 1
 fi
 echo "Formato FASTQ valido."
 
 # - - - - 1.4 Preparar la muestra de trabajo (primeras N lecturas) - - -
 # Los archivos temporales llevan el numero del proceso ($$) para no chocar
-tmp="/tmp/nanito_qhawa_$$"
+tmp="/tmp/liber_scriptus_$$"
 trabajo="$tmp.fastq"     # lecturas que se van a analizar
 tabla="$tmp.tsv"         # tabla con una fila por lectura (largo y calidad)
 
 if [ "$numero_lecturas" -eq 0 ]; then
-    zcat -f "$archivo" > "$trabajo"
+    gzip -dcf "$archivo" > "$trabajo"
 else
-
-# 10# obliga a leer N en base 10 (por si escriben 008); cada lectura = 4 lineas
-
-    zcat -f "$archivo" | head -n $(( 10#$numero_lecturas * 4 )) > "$trabajo"
+    # cada lectura = 4 lineas, por eso se multiplica N por 4
+    gzip -dcf "$archivo" | head -n $(( numero_lecturas * 4 )) > "$trabajo"
 fi
 lecturas_analizadas=$(( $(wc -l < "$trabajo") / 4 ))
 
@@ -158,9 +185,9 @@ analisis_1() {
     largo_max=$(cut -f1 "$tabla" | sort -n | tail -n 1)
     largo_medio=$(awk '{s += $1} END {printf "%.1f", s / NR}' "$tabla")
 
-    # - - - - 2.3 N50 - - - - - - - - - - - - - - - - - - - - - - - - - 
-    # El largo desde el cual, sumando de mayor a menor, se alcanza la mitad 
-    # de las bases totales 
+    # - - - - 2.3 N50 - - - - - - - - - - - - - - - - - - - - - - - - -
+    # El largo desde el cual, sumando de mayor a menor, se alcanza la mitad
+    # de las bases totales
     n50=$(cut -f1 "$tabla" | sort -rn | awk -v total="$bases_totales" '
         { acum += $1; if (acum >= total / 2) { print $1; exit } }')
 
@@ -236,19 +263,20 @@ analisis_2() {
 }
 
 #======================================================================
-#   BLOQUE 4. Analisis 3: Filtros simulados (Quality Threshold Advisor)
+#   BLOQUE 4. Analisis 3: Filtros simulados (Quality Threshold Simulator)
 #   (usa la tabla por lectura que crea el analisis 1)
 #======================================================================
 analisis_3() {
     titulo "ANALISIS 3: Filtros simulados (el archivo original no se modifica)"
 
     # - - - - 4.1 Definir los 3 perfiles (suave, moderado, estricto) - -
+    # Q7 es el umbral "pass" habitual del basecalling de Nanopore
     nombres=(suave moderado estricto)
     q_min=(7 10 12)
     l_min=(200 500 1000)
 
     # - - - - 4.2 y 4.3 Evaluar cada lectura y calcular lo que se conserva
-    : > "$tmp.filtros"
+    > "$tmp.filtros"
     for i in "${!nombres[@]}"; do
         awk -v nombre="${nombres[$i]}" -v qmin="${q_min[$i]}" -v lmin="${l_min[$i]}" '
         { n++; b += $1; if ($2 >= qmin && $1 >= lmin) { nk++; bk += $1 } }
@@ -281,14 +309,12 @@ analisis_3() {
 #   BLOQUE 5. Guardar la informacion
 #======================================================================
 
-# - - - - - 5.1 Crear la carpeta de salida y los archivos - - - - - - -
-mkdir -p "$salida"
-informe="$salida/informe_qhawa.txt"
-log="$salida/log.txt"
+# - - - - - 5.1 Carpeta y archivos de salida (creados en el 1.0) - - - -
+# informe = $salida/informe_liber_scriptus.txt   log = $salida/log.txt
 
 # - - - - - 5.2 Mostrar el informe en pantalla y guardarlo a la vez - -
 {
-    titulo "NANITOQHAWA - Informe de evaluacion FASTQ (Nanopore)"
+    titulo "LIBER SCRIPTUS - Informe de evaluacion FASTQ (Nanopore)"
     echo "  Fecha:    $(date +"%Y-%m-%d %H:%M")"
     echo "  Archivo:  $archivo"
     if [ "$numero_lecturas" -eq 0 ]; then
@@ -303,19 +329,11 @@ log="$salida/log.txt"
 } | tee "$informe"
 
 # - - - - - 5.3 Registrar lo que paso en el log - - - - - - - - - - - -
-{
-    echo "Fecha: $(date +"%Y-%m-%d %H:%M:%S")"
-    echo "Archivo: $archivo"
-    echo "N pedido: $numero_lecturas (0 = todas)"
-    echo "Lecturas analizadas: $lecturas_analizadas"
-    echo "Validacion: OK"
-    echo "Informe: $informe"
-    echo "Tiempo: $SECONDS segundos"
-} > "$log"
+registrar_log "OK" "Lecturas analizadas: $lecturas_analizadas. Informe: $informe"
 
 # - - - - - 5.4 Mensaje final y limpieza de temporales - - - - - - - - -
 rm -f "$tmp".*
 echo ""
 echo "Listo. Resultados guardados en: $salida/"
-echo "  - informe_qhawa.txt"
+echo "  - informe_liber_scriptus.txt"
 echo "  - log.txt"
