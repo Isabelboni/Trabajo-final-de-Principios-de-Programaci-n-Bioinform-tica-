@@ -29,7 +29,7 @@ cat "$R1" "$R2" | sed -n '2~4p' | tr 'acgt' 'ACGT' > "$SEQ"
 awk -v ID="$S" -v ABS="$OUT/kmers_ausentes.tsv" ' 
 BEGIN{OFS="\t"} 
 {reads++; for(i=1;substr($0,i,1)!="";i++){x=substr($0,i,1); bases++; if(x=="G"||x=="C")gc++; if(substr(
-0,i+3,1)!="")seen[substr(0,i,4)]=1}} 
+$0,i+3,1)!="")seen[substr($0,i,4)]=1}} 
 END{a="ACGT"; bits=""; for(i=1;i<=4;i++)for(j=1;j<=4;j++)for(k=1;k<=4;k++)for(m=1;m<=4;m++){q=substr(a,i,1) substr(a,j,1) substr(a,k,1) substr(a,m,1); if(seen[q])bits=bits "1"; else{bits=bits "0"; print ID,q >> ABS}}; print reads,bases,gc,bits} 
 ' "$SEQ" > "$ROW" 
 READS=$(cut -f1 "$ROW"); BASES=$(cut -f2 "$ROW"); GC=$(cut -f3 "$ROW"); BITS=$(cut -f4 "$ROW") 
@@ -50,7 +50,7 @@ done
  
  
 # Matriz de similitud de Jaccard entre perfiles de presencia/ausencia 
-awk 'BEGIN{FS=OFS="\t"} {n++; name[n]=1;bits[n]=2} END{ 
+awk 'BEGIN{FS=OFS="\t"} {n++; name[n]=$1;bits[n]=$2} END{ 
 for(i=1;i<=n;i++){row=name[i]; for(j=1;j<=n;j++){inter=uni=0 
 for(k=1;k<=256;k++){x=substr(bits[i],k,1); y=substr(bits[j],k,1); if(x=="1"&&y=="1")inter++; if(x=="1"||y=="1")uni++} 
 if(uni==0)sim=0; else sim=inter*100/uni; row=row OFS sim 
