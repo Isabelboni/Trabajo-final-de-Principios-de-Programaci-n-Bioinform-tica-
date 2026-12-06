@@ -16,12 +16,18 @@
 # Autores : Alache Chuquillanqui Diego Andre
 #           Bonifacio Cabrera Mireya Isabel
 # =====================================================================
-
+#
+#======================================================================
+#   BLOQUE 0. Datos de entrada
+#======================================================================
 REF="GENOMA_DE_REFERENCIA.fa"
 OUT="resultados_dies_irae"
 UMBRAL_VERDE=2        # diferencia de GC (puntos porcentuales) hasta la que se considera normal
 UMBRAL_AMARILLO=5     # por encima de esto -> ROJO
 
+#======================================================================
+#   BLOQUES 1,2,3,4 y 5 
+#======================================================================
 if [ ! -s "$REF" ]; then echo "Falta $REF"; exit 1; fi
 
 # Longitud y GC de la referencia (se ignoran las lineas de cabecera ">")
