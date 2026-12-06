@@ -66,11 +66,13 @@ for S in "${MUESTRAS[@]}"; do
     }
   }
   END{
-    a="ACGT"; bits=""
+    a="ACGT"; bits=""; frec=""
     for(i=1;i<=4;i++) for(j=1;j<=4;j++) for(k=1;k<=4;k++) for(m=1;m<=4;m++){
       q=substr(a,i,1) substr(a,j,1) substr(a,k,1) substr(a,m,1)
-      if(seen[q]) bits=bits "1"
+      if(seen[q]>0) bits=bits "1"
       else { bits=bits "0"; print ID,q >> ABS }
+      f=0; if(total>0) f=seen[q]/total
+      if(frec=="") frec=f; else frec=frec "," f
     }
     print reads,bases,gc,bits
   }' "$SEQ" > "$ROW"
@@ -101,21 +103,20 @@ done
 
 # Matriz de similitud de Jaccard (en %) entre perfiles de presencia/ausencia
 awk 'BEGIN{FS=OFS="\t"}
-{ n++; name[n]=$1; bits[n]=$2 }
+{ n++; name[n]=$1; m=split($2, tmp, ","); for(k=1;k<=m;k++) f[n,k]=tmp[k] }
 END{
-for(i=1;i<=n;i++){
-row=name[i]
-for(j=1;j<=n;j++){
-inter=uni=0
-for(k=1;k<=256;k++){
-x=substr(bits[i],k,1); y=substr(bits[j],k,1)
-if(x=="1"&&y=="1") inter++
-if(x=="1"||y=="1") uni++
- }
-if(uni==0) sim=0; else sim=inter*100/uni
-row=row OFS sim
-}
-print row
+  for(i=1;i<=n;i++){
+    row=name[i]
+    for(j=1;j<=n;j++){
+      suma_min=suma_max=0
+      for(k=1;k<=256;k++){
+        x=f[i,k]+0; y=f[j,k]+0
+        if(x<y){ suma_min+=x; suma_max+=y } else { suma_min+=y; suma_max+=x }
+      }
+      if(suma_max==0) sim=0; else sim=suma_min*100/suma_max
+      row=row OFS sprintf("%.1f", sim)
+    }
+    print row
   }
 }' "$PROFILES" >> "$OUT/matriz_jaccard.tsv"
 
