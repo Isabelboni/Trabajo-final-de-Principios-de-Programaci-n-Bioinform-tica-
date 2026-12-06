@@ -50,7 +50,8 @@ if [ -z "$salida" ]; then salida="resultados_$(date +"%Y%m%d_%H%M")"; fi
 if [ "$numero_lecturas" = "" ]; then numero_lecturas=0; fi
 
 # Acepta 0 o un entero sin ceros a la izquierda (rechaza "-3", "abc", "008")
-if ! echo "$numero_lecturas" | grep -Eq '^(0|[1-9][0-9]*)$'; then
+echo "$numero_lecturas" | grep -Eq '^(0|[1-9][0-9]*)$'
+if [ $? -ne 0 ]; then
     echo "ERROR: N debe ser un numero entero sin ceros a la izquierda (0 = todas). Recibido: $numero_lecturas"
     exit 1
 fi
