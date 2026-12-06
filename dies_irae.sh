@@ -1,6 +1,21 @@
 #!/bin/bash
-# Dies irae: GC, semaforo, tetrameros y cobertura
-# Uso: ejecutar en la carpeta con GENOMA_DE_REFERENCIA.fa y los pares *_1.fq / *_2.fq
+# =====================================================================
+# Script  : dies_irae.sh
+# Objetivo: Evaluar un lote de muestras Illumina (pares *_1.fq / *_2.fq)
+#           contra un genoma de referencia: GC con semaforo,
+#           perfil de tetrameros (k=4) y cobertura estimada
+# Uso     : ./dies_irae.sh   (ejecutar dentro de la carpeta con los datos)
+# Entrada : GENOMA_DE_REFERENCIA.fa  genoma de referencia (obligatorio)
+#           *_1.fq y *_2.fq          un par de archivos por muestra
+# Salida  : Carpeta resultados_dies_irae/ con gc_muestras.tsv,
+#           semaforo_gc.tsv, perfil_kmers.tsv, kmers_ausentes.tsv,
+#           matriz_jaccard.tsv y cobertura.tsv; el semaforo tambien
+#           se muestra en pantalla
+# Requisitos: Solo comandos que ya vienen con Bash / Cloud Shell
+#           (awk, grep, tr, wc, cat, sed, cut, mkdir, rm)
+# Autores : Alache Chuquillanqui Diego Andre
+#           Bonifacio Cabrera Mireya Isabel
+# =====================================================================
 
 REF="GENOMA_DE_REFERENCIA.fa"
 OUT="resultados_dies_irae"
