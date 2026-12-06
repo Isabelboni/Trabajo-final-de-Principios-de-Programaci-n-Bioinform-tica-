@@ -23,36 +23,31 @@ Evaluar la estructura y la calidad de un archivo FASTQ de una sola muestra, vali
 
 ### 3.1. Entorno de ejecución
 
-- Sistema operativo GNU/Linux (probado en Google Cloud Shell).
+- Sistema operativo GNU/Linux (se utilizan únicamente comandos disponibles en Google Cloud Shell).
 - Intérprete Bash.
-- Un archivo FASTQ de una sola muestra, preferiblemente de Nanopore, en formato `.fastq` o `.fastq.gz`. No es necesario descomprimirlo.
+- Un archivo FASTQ de una sola muestra, preferiblemente de Nanopore, en formato `.fastq` o `.fastq.gz`. No es necesario descomprimirlo manualmente.
+- Espacio libre en `/tmp` (si el archivo es `.gz`, se descomprime allí una copia temporal).
+- Archivo con fin de línea de Linux (LF). Si viene de Windows (CRLF), convertirlo antes con `dos2unix`.
 - No requiere instalar paquetes ni conda.
 
 ### 3.2. Comandos utilizados
 
-El script utiliza los siguientes comandos y herramientas:
-
 | Comando | Función dentro del script |
 |---|---|
-| `gzip -dcf` | Lee el FASTQ, descomprimiéndolo si es `.gz` y dejándolo igual si es texto plano. |
 | `awk` | Valida el formato, convierte la calidad a Q, calcula estadísticas, clasifica homopolímeros y simula los filtros. |
-| `grep` | Valida que N sea numérico y extrae los homopolímeros con `-oE`. |
+| `grep` | Valida que N sea numérico (`-Eq`) y extrae los homopolímeros (`-oE`). |
 | `sort` | Ordena los largos (para mínimo, máximo y N50) y agrupa los homopolímeros. |
 | `uniq` | Cuenta los homopolímeros por base y por largo (`-c`). |
-| `cut` | Extrae el campo del largo de la tabla por lectura. |
-| `head` | Selecciona las primeras N lecturas y obtiene el valor mínimo. |
-| `tail` | Obtiene el valor máximo. |
-| `wc` | Cuenta líneas (lecturas) y homopolímeros. |
-| `tee` | Muestra el informe en pantalla y lo guarda a la vez. |
+| `head` | Selecciona las primeras N lecturas y se queda con el primer error de validación. |
+| `wc` | Cuenta líneas (lecturas) y filas de la tabla por lectura. |
+| `cp` y `gzip -d` | Descomprimen una copia temporal si el archivo es `.gz`. |
+| `cat` | Muestra el informe final en pantalla y escribe el log. |
 | `date` | Genera el nombre de la carpeta por defecto y las fechas del informe y del log. |
 | `mkdir` | Crea la carpeta de resultados. |
 | `rm` | Elimina los archivos temporales. |
-| `which` | Comprueba que existan los comandos requeridos. |
 | `printf` y `echo` | Generan las tablas y los mensajes informativos. |
 
-También se utilizan variables, arrays, bucles `for`, condicionales `if`, funciones de Bash, operaciones aritméticas, sustitución de comandos, tuberías y redirecciones.
-
-En AWK se emplean las funciones `substr()` y `length()` para recorrer las secuencias y las calidades, y `sprintf()` y `log()` para el cálculo de Q.
+También se utilizan variables, condicionales `if`, operaciones aritméticas, sustitución de comandos, tuberías, redirecciones y *here-documents*. Dentro de AWK se emplean arrays, bucles `for` y las funciones `substr()`, `length()`, `sprintf()` y `log()`.
 
 ## 4. Organización de los archivos de entrada
 
@@ -78,9 +73,9 @@ El archivo puede estar en cualquier ruta, ya que el script no usa rutas fijas. P
 
 **Importante:** el script está pensado para lecturas Nanopore (largas y de largo variable). Con lecturas cortas de Illumina el análisis funciona, pero los umbrales de filtrado y la lectura de los resultados no serían representativos.
 
-## 5. Configuración del script
+## 5. Opciones del script
 
-El script no usa variables de configuración fijas: los datos se reciben como argumentos.
+Los datos se reciben como argumentos posicionales:
 
 ```bash
 ./liber_scriptus.sh archivo.fastq [carpeta_salida] [N]
@@ -90,23 +85,28 @@ El script no usa variables de configuración fijas: los datos se reciben como ar
 |---|---|---|---|
 | `archivo.fastq` | FASTQ a analizar (`.fastq` o `.fastq.gz`). | Sí | n/a |
 | `carpeta_salida` | Directorio donde se almacenarán los resultados. | No | `resultados_AAAAMMDD_HHMM` |
-| `N` | Número de lecturas a analizar (primeras N). `0` = todas. | No | `0` |
+| `N` | Número de lecturas a analizar (primeras N). `0` = todas. Si N supera el total de lecturas, se analizan todas. | No | `0` |
+| `-h`, `--help`, `help` | Muestra la ayuda y termina. | No | n/a |
 
-Los únicos parámetros que se modifican dentro del script son los tres perfiles de filtrado del Bloque 4:
+Para indicar N sin elegir carpeta no se puede omitir el segundo argumento: la carpeta debe escribirse primero.
 
-```bash
-nombres=(suave moderado estricto)
-q_min=(7 10 12)
-l_min=(200 500 1000)
+### Parámetros de filtrado (editables)
+
+Los tres perfiles del análisis 3 se definen en el bloque `BEGIN` del `awk` correspondiente dentro del script:
+
+```awk
+nombre[1] = "suave";    qm[1] = 7;   lm[1] = 200
+nombre[2] = "moderado"; qm[2] = 10;  lm[2] = 500
+nombre[3] = "estricto"; qm[3] = 12;  lm[3] = 1000
 ```
 
 | Variable | Función |
 |---|---|
-| `nombres` | Nombre de cada perfil de filtrado. |
-| `q_min` | Calidad media mínima (Q) que debe tener una lectura para conservarse. |
-| `l_min` | Largo mínimo (en pb) que debe tener una lectura para conservarse. |
+| `nombre` | Nombre de cada perfil de filtrado. |
+| `qm` | Calidad media mínima (Q) que debe tener una lectura para conservarse. |
+| `lm` | Largo mínimo (en pb) que debe tener una lectura para conservarse. |
 
-Los tres arreglos son paralelos: la posición 1 de cada uno define el filtro suave, la 2 el moderado y la 3 el estricto. Para cambiar un umbral, se edita el valor correspondiente antes de ejecutar el script.
+Para cambiar un umbral, se edita el valor correspondiente antes de ejecutar el script.
 
 ## 6. Instrucciones de ejecución
 
@@ -136,50 +136,51 @@ chmod +x liber_scriptus.sh
 4. Para ver la ayuda: `./liber_scriptus.sh`, `./liber_scriptus.sh -h` o `./liber_scriptus.sh help`.
 5. El programa validará el archivo, ejecutará los tres análisis, mostrará el informe en pantalla y generará automáticamente la carpeta de salida.
 
-Para indicar N sin elegir carpeta no se puede omitir el segundo argumento: la carpeta debe escribirse primero.
-
 ## 7. Metodología de análisis
 
 ### 7.1. Validación de datos y control de errores
 
-El script comprueba los datos antes de analizar. Primero, en el Bloque 0:
+El script comprueba los datos antes de analizar. Primero:
 
 - Que se haya indicado un archivo (si no, muestra la ayuda y termina con `exit 0`).
-- Que N sea un entero sin ceros a la izquierda, mediante `grep -E`.
-- Que existan todos los comandos requeridos, mediante `which`.
+- Que N sea `0` o un entero sin ceros a la izquierda, mediante `grep -Eq`.
+- Que la carpeta de salida pueda crearse.
 
-Después, en el Bloque 1, verifica que el archivo exista y se pueda leer, y que cumpla las 4 reglas del formato FASTQ:
+Después verifica que el archivo exista y no esté vacío, y que cumpla las reglas del formato FASTQ mediante un único `awk`:
 
 1. El número de líneas es múltiplo de 4.
 2. La línea 1 de cada lectura empieza con `@`.
 3. La línea 3 de cada lectura empieza con `+`.
 4. La secuencia (línea 2) y la calidad (línea 4) tienen el mismo largo.
+5. El archivo no tiene fin de línea de Windows (CRLF).
 
-Cuando alguna condición falla, el programa muestra un mensaje de error, lo registra en el log (en los fallos de archivo) y finaliza la ejecución mediante `exit 1`.
+`head -n 1` conserva solo el primer error encontrado. La carpeta de salida se crea **antes** de validar para que el fallo quede registrado en `log.txt`.
 
 | Situación | Mensaje | Código de salida |
 |---|---|---|
 | Sin argumentos, `-h`, `--help` o `help` | Muestra la ayuda | `0` |
-| N no es un entero (`abc`, `-3`, `008`) | `ERROR: N debe ser un numero entero...` | `1` |
-| Falta un comando requerido | `ERROR: falta el comando '...'` | `1` |
-| No se puede crear la carpeta de salida | `ERROR: no se pudo crear la carpeta de salida` | `1` |
-| El archivo no existe o no se puede leer | `ERROR: No se encuentra o no se puede leer el archivo` | `1` (queda en el log) |
-| Archivo vacío o líneas no múltiplo de 4 | `ERROR: el archivo esta vacio o sus lineas no son multiplo de 4` | `1` (queda en el log) |
-| La línea 1 no empieza con `@` | `ERROR en linea X: El nombre no empieza con @` | `1` (queda en el log) |
-| La línea 3 no empieza con `+` | `ERROR en linea X: El separador no empieza con +` | `1` (queda en el log) |
-| Secuencia y calidad de distinto largo | `ERROR en linea X: Secuencia y calidad de distinto largo` | `1` (queda en el log) |
+| N no es un entero (`abc`, `-3`, `008`) | `ERROR: N debe ser un numero entero sin ceros a la izquierda...` | `1` |
+| No se puede crear la carpeta de salida | (termina sin mensaje) | `1` |
+| El archivo no existe o está vacío | `ERROR: No se encuentra el archivo o esta vacio: ...` | `1` (queda en el log) |
+| No se puede descomprimir el `.gz` | `ERROR: No se pudo descomprimir el archivo .gz` | `1` (queda en el log) |
+| Líneas no múltiplo de 4 | `ERROR: el numero de lineas (X) no es multiplo de 4` | `1` (queda en el log) |
+| La línea 1 no empieza con `@` | `ERROR: linea X: el nombre no empieza con @` | `1` (queda en el log) |
+| La línea 3 no empieza con `+` | `ERROR: linea X: el separador no empieza con +` | `1` (queda en el log) |
+| Secuencia y calidad de distinto largo | `ERROR: linea X: secuencia y calidad de distinto largo` | `1` (queda en el log) |
+| Archivo con CRLF | `ERROR: linea X: fin de linea de Windows (usar dos2unix)` | `1` (queda en el log) |
+| Todas las lecturas tienen largo 0 | `ERROR: Todas las lecturas estan vacias (largo 0)` | `1` (queda en el log) |
 
 ### 7.2. Preparación de la muestra de trabajo
 
-La lectura del archivo se realiza con `gzip -dcf`, que descomprime si el archivo es `.gz` y lo deja pasar igual si es texto plano.
+Si el archivo termina en `.gz`, se copia a `/tmp` y se descomprime esa copia con `gzip -d`; el original no se toca. Si es texto plano, se lee directamente.
 
 Si `N = 0`, se analizan todas las lecturas. Si `N > 0`, `head -n` selecciona las primeras N lecturas. Como cada lectura ocupa 4 líneas, el número de líneas que se toma es N × 4.
 
-La muestra de trabajo y las tablas intermedias se guardan en archivos temporales en `/tmp`, cuyo nombre incluye el número del proceso (`$$`) para no chocar entre ejecuciones. Estos archivos se eliminan al terminar.
+Las tablas intermedias se guardan en archivos temporales en `/tmp`, cuyo nombre incluye el número del proceso (`$$`) para no chocar entre ejecuciones. Estos archivos se eliminan al terminar.
 
 ### 7.3. Análisis 1: Perfil de calidad y largo
 
-Se recorren las lecturas de 4 en 4 y se genera una tabla con una fila por lectura (largo y calidad). A partir de ella se calcula:
+Se recorren las lecturas de 4 en 4 y se genera una tabla con una fila por lectura (largo y calidad). Las lecturas de largo 0 se omiten y se informa cuántas fueron. A partir de la tabla se calcula:
 
 - Número de lecturas y bases totales.
 - Largo mínimo, medio y máximo.
@@ -210,10 +211,10 @@ Los homopolímeros (repeticiones de la misma base) son una fuente típica de err
 Se extrae la secuencia de cada lectura (línea 2) y `grep -oE` busca las repeticiones de 5 o más bases iguales mediante la expresión regular:
 
 ```text
-(A{5,}|C{5,}|G{5,}|T{5,})
+(A{5}A*|C{5}C*|G{5}G*|T{5}T*)
 ```
 
-La opción `-o` imprime solo la coincidencia, una por línea. Luego se mide el largo de cada homopolímero, se clasifica en 5, 6, 7 u 8 o más, y se cuentan por base y por largo mediante `sort | uniq -c`.
+La opción `-o` imprime solo la coincidencia, una por línea. Luego `awk` identifica la base y mide el largo de cada homopolímero, lo clasifica en 5, 6, 7 u 8+, y se cuentan mediante `sort | uniq -c`.
 
 Finalmente, los conteos se expresan **por kilobase** secuenciada:
 
@@ -221,7 +222,7 @@ Finalmente, los conteos se expresan **por kilobase** secuenciada:
 homopolímeros por kb = total de homopolímeros / (bases totales / 1000)
 ```
 
-Esto permite comparar muestras de distinto tamaño. Si no se encuentran homopolímeros, los conteos salen en 0 y el script continúa sin errores.
+Esto permite comparar muestras de distinto tamaño. El informe muestra dos tablas con barras: una por largo del homopolímero y otra por base (A, C, G, T). Si no se encuentran homopolímeros, los conteos salen en 0 y el script continúa sin errores.
 
 ### 7.5. Análisis 3: Quality Threshold Simulator
 
@@ -233,15 +234,13 @@ Se definen tres perfiles de filtrado:
 | Moderado | 10 | 500 |
 | Estricto | 12 | 1000 |
 
-Para cada perfil, el script evalúa cada lectura de la tabla del análisis 1. Una lectura se conserva solo si cumple **a la vez** el Q mínimo y el largo mínimo. Con ello se calcula el porcentaje de lecturas y el porcentaje de bases que se conservarían.
+Para cada perfil, el script evalúa cada lectura de la tabla del análisis 1. Una lectura se conserva solo si cumple **a la vez** el Q mínimo y el largo mínimo. Con ello se calcula el porcentaje de lecturas y el porcentaje de bases que se conservarían, y se dibuja una barra de 20 bloques (20 bloques = 100 %).
 
-Q7 es el umbral de "pass" habitual en el basecalling de Nanopore. Este análisis no elimina ninguna lectura del archivo original: solo simula el resultado.
-
-El script **no elige** un filtro: los umbrales dependen del objetivo del experimento.
+Q7 es el umbral de "pass" habitual en el basecalling de Nanopore. Este análisis no elimina ninguna lectura del archivo original: solo simula el resultado. El script **no elige** un filtro: los umbrales dependen del objetivo del experimento.
 
 ### 7.6. Guardado de resultados
 
-El informe se muestra en pantalla y se guarda a la vez mediante `tee`. Se registra además un archivo `log.txt` con los datos de la ejecución, y al finalizar se eliminan los archivos temporales y se muestra un mensaje con la ubicación de los resultados.
+El informe se construye en `informe_liber_scriptus.txt` y al final se muestra en pantalla con `cat`. Se registra además un archivo `log.txt` con los datos de la ejecución, y al finalizar se eliminan los archivos temporales y se muestra un mensaje con la ubicación de los resultados.
 
 ## 8. Archivos de salida
 
@@ -270,12 +269,15 @@ Los resultados deben interpretarse de manera conjunta y considerando las caracte
 - No es un reemplazo de herramientas especializadas (NanoPlot, FastQC, NanoFilt): es un diagnóstico con comandos básicos de Bash.
 - Está pensado para Nanopore: los umbrales de los filtros y el análisis de homopolímeros se eligieron para lecturas largas.
 - La calidad media global no está ponderada por largo: una lectura corta pesa igual que una larga.
-- Solo reconoce homopolímeros de 5 o más bases, y no distingue mayúsculas de minúsculas ni bases `N`.
+- Solo reconoce homopolímeros de 5 o más bases, en mayúsculas (A, C, G, T); no distingue minúsculas ni bases `N`.
 - La validación lee el archivo completo aunque se pida un N pequeño. Es más segura, pero lenta en archivos de varios GB.
+- Para archivos `.gz` se crea una copia descomprimida en `/tmp`, que requiere espacio libre equivalente al archivo descomprimido.
+- Si la ejecución se interrumpe manualmente (Ctrl + C), pueden quedar archivos temporales en `/tmp`.
 - Los análisis dependen unos de otros: el análisis 2 usa las bases totales y el 3 usa la tabla por lectura del análisis 1, por lo que no se pueden ejecutar por separado.
+- Los parámetros se pasan por posición: para indicar N hay que escribir primero la carpeta de salida.
 - Procesa un único archivo por ejecución. Para varias muestras se debe ejecutar una vez por archivo.
 - Los umbrales de los filtros son criterios exploratorios y no estándares universales.
-- Probado solo en Linux / Cloud Shell. No usa rutas fijas.
+- Solo se informa el primer error de validación encontrado.
 - Si el archivo no existe o es inválido, igualmente se crea la carpeta de salida (con solo el `log.txt` dentro) para dejar registro del fallo.
 
 ## 11. Consulta de resultados
@@ -295,35 +297,55 @@ Ejemplo de salida (datos de prueba sintéticos, solo ilustrativos):
 =======================================================
  ANALISIS 1: Perfil de calidad y largo
 =======================================================
-  Lecturas analizadas          200
-  Bases totales                629769
-  Largo minimo                 335
-  Largo medio                  3148.8
-  Largo maximo                 5987
-  N50                          4231
-  Calidad media (Q)            16.63
-  Lecturas con Q>=10 (%)       100.0
+  Lecturas analizadas (largo > 0): 100
+  Lecturas vacias omitidas:        0
+  Bases totales:                   311897
+  Largo minimo / medio / maximo:   281 / 3119.0 / 5999
+  N50:                             4112
+  Calidad media (Q):               12.53
+  Lecturas con Q>=10 (%):          100.0
 
 =======================================================
  ANALISIS 2: Homopolimeros (>= 5 bases iguales seguidas)
 =======================================================
-  Homopolimeros encontrados    4158
-  Por kilobase secuenciada     6.60
+  Homopolimeros encontrados: 1134
+  Por kilobase secuenciada:  3.64
 
-  Por largo del homopolimero
   Largo      Cantidad     Por kb
-  5              1852       2.94  ██████████████████████████████
-  6               897       1.42  ██████████████
-  7               518       0.82  ████████
-  8+              891       1.41  ██████████████
+  5               691       2.22  ██████████████████████████████
+  6               241       0.77  ██████████
+  7                71       0.23  ███
+  8+              131       0.42  █████
+
+  Base       Cantidad     Por kb
+  A               305       0.98  ██████████████████████████
+  C               250       0.80  █████████████████████
+  G               342       1.10  ██████████████████████████████
+  T               237       0.76  ████████████████████
 
 =======================================================
  ANALISIS 3: Filtros simulados (el archivo original no se modifica)
 =======================================================
   Filtro      Q min  Largo min   Lecturas      Bases
   suave           7        200     100.0%     100.0%
-  moderado       10        500      96.0%      99.5%
-  estricto       12       1000      85.0%      96.9%
+             lecturas ████████████████████
+             bases    ████████████████████
+  moderado       10        500      94.0%      99.2%
+             lecturas ██████████████████
+             bases    ███████████████████
+  estricto       12       1000      88.0%      97.6%
+             lecturas █████████████████
+             bases    ███████████████████
+```
+
+Ejemplo de `log.txt` tras una ejecución exitosa:
+
+```text
+Fecha: 2026-12-06 22:11:37
+Archivo: nano.fastq
+N pedido: 100 (0 = todas)
+Validacion: OK
+Detalle: Lecturas analizadas: 100. Informe: res1/informe_liber_scriptus.txt
 ```
 
 ## 12. Información del proyecto
